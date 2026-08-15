@@ -20,6 +20,17 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+# This command's stdout is a machine contract (--json), so nothing else may
+# write to it. PyMuPDF sends its user messages to stdout by default
+# (pymupdf/__init__.py: _g_out_message defaults to sys.stdout), and the import
+# chain reaches it — comparison_detector imports SECTION_KEY_ITEM_1A from
+# ingest, which still imports the legacy `fitz` alias whose deprecation notice
+# is emitted that way. Routing PyMuPDF to stderr here is a workaround, not the
+# fix: ingest.py should import pymupdf directly, but it is inside the v3
+# holdout's FROZEN_CODE_FILES and editing it would void the frozen-code
+# attestation. setdefault so an operator can still override the destination.
+os.environ.setdefault("PYMUPDF_MESSAGE", "fd:2")
+
 import comparison_detection_worker  # noqa: E402
 import comparison_store  # noqa: E402
 
