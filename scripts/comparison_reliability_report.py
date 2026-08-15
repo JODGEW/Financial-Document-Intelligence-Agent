@@ -39,11 +39,28 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# This command's output is a machine contract (--json) and its callers assert
+# that BOTH streams stay clean. PyMuPDF sends its user messages to stdout by
+# default (pymupdf/__init__.py: _g_out_message defaults to sys.stdout), and the
+# import chain reaches it — comparison_reliability lazily imports
+# detection_recovery, which reaches comparison_detector, which imports
+# SECTION_KEY_ITEM_1A from ingest, which still imports the legacy `fitz` alias
+# whose deprecation notice is emitted that way. Discarding rather than
+# redirecting to stderr, because a caller that requires silence is not served
+# by moving the noise to the other stream. setdefault so an operator debugging
+# PyMuPDF can still point it somewhere visible (e.g. PYMUPDF_MESSAGE=fd:2).
+#
+# This is a workaround, not the fix: ingest.py should import pymupdf directly,
+# but it is inside the v3 holdout's FROZEN_CODE_FILES and editing it would void
+# the frozen-code attestation.
+os.environ.setdefault("PYMUPDF_MESSAGE", f"path:{os.devnull}")
 
 import comparison_reliability
 import config
