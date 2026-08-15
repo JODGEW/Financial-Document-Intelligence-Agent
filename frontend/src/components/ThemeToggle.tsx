@@ -26,13 +26,13 @@ export function ThemeToggle() {
 
   return (
     <button
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+      className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-md border border-line-strong bg-card text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       onClick={cycleTheme}
       type="button"
       aria-label={label}
       title={label}
     >
-      <Icon size={17} />
+      <Icon size={15} />
     </button>
   );
 }

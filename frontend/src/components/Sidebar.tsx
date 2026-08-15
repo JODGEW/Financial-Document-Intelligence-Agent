@@ -1,12 +1,7 @@
-import {
-  ExternalLink,
-  FileText,
-  History,
-  MessageSquarePlus,
-  PanelLeftClose
-} from "lucide-react";
+import { ExternalLink, PanelLeftClose, Plus } from "lucide-react";
 import type { ArchivedSession, CorpusDocument, CorpusStatus } from "../types";
-import { documentViewUrl } from "../lib/answer";
+import { documentViewUrl, sourceFileType } from "../lib/answer";
+import { decisionLabel, decisionTone, TONE_DOT } from "../lib/governance";
 import EmptyCorpusState from "./EmptyCorpusState";
 
 type SidebarProps = {
@@ -23,30 +18,48 @@ type SidebarProps = {
 };
 
 function SectionHeader({
-  icon,
   label,
   count,
   title
 }: {
-  icon: React.ReactNode;
   label: string;
   count?: number;
   title?: string;
 }) {
   return (
     <div
-      className="mb-2 flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted"
+      className="flex items-baseline justify-between px-1 pb-2.5"
       title={title}
     >
-      {icon}
-      {label}
+      <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-faint">
+        {label}
+      </span>
       {count !== undefined && (
-        <span className="font-mono font-medium tabular-nums text-faint">
+        <span className="font-mono text-[10.5px] tabular-nums text-faint">
           {count}
         </span>
       )}
     </div>
   );
+}
+
+/**
+ * How a filed session ended, read off the last answer it contains. The
+ * decision is a real governance field, so a session row can report its outcome
+ * without the sidebar guessing at one; sessions from before a report existed
+ * (or that never got an answer) simply show their turn count.
+ */
+function sessionOutcome(session: ArchivedSession) {
+  for (let i = session.messages.length - 1; i >= 0; i -= 1) {
+    const report = session.messages[i].governance_report;
+    if (report) {
+      return {
+        label: decisionLabel(report.decision).toLowerCase(),
+        tone: decisionTone(report.decision)
+      };
+    }
+  }
+  return null;
 }
 
 export function Sidebar({
@@ -72,32 +85,13 @@ export function Sidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[272px] shrink-0 flex-col border-r border-line bg-surface transition-transform duration-200 md:static md:z-auto md:transition-none ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] shrink-0 flex-col border-r border-line bg-surface transition-transform duration-200 md:static md:z-auto md:transition-none ${
           isOpen ? "translate-x-0" : "-translate-x-full md:hidden"
         }`}
       >
-        <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
-          <div className="min-w-0">
-            <h1 className="text-balance text-[15px] font-semibold leading-snug tracking-tight text-ink">
-              Financial Document Intelligence Agent
-            </h1>
-            <p className="mt-0.5 font-mono text-xs tracking-wide text-faint">
-              FDIA
-            </p>
-          </div>
+        <div className="flex shrink-0 items-center gap-2 border-b border-line p-3">
           <button
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-            onClick={onClose}
-            type="button"
-            aria-label="Close sidebar"
-          >
-            <PanelLeftClose size={17} />
-          </button>
-        </div>
-
-        <div className="px-3">
-          <button
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-[13px] font-bold text-on-accent hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             onClick={onNewAnalysis}
             type="button"
             title={
@@ -106,39 +100,46 @@ export function Sidebar({
                 : undefined
             }
           >
-            <MessageSquarePlus size={15} />
-            New chat
+            <Plus size={15} />
+            New analysis
+          </button>
+          <button
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
+            onClick={onClose}
+            type="button"
+            aria-label="Close sidebar"
+          >
+            <PanelLeftClose size={17} />
           </button>
         </div>
 
-        <div className="mt-5 flex-1 overflow-y-auto px-3 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <section>
             <SectionHeader
-              icon={<FileText size={12} />}
-              label="Corpus documents"
+              label="Corpus"
               count={corpusStatus === "ready" ? documents.length : undefined}
               title="Files in the corpus folder. Retrieval uses the last ingested index."
             />
             {documents.length > 0 ? (
-              <div className="space-y-0.5 text-[13px] text-muted">
+              <div className="flex flex-col">
                 {documents.map((document) => (
                   <a
-                    className="group flex min-h-8 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                    className="group flex min-h-8 items-center gap-2 rounded-md px-2 py-1.5 text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                     href={documentViewUrl(document)}
                     key={document.path}
                     rel="noreferrer"
                     target="_blank"
                     title={document.path}
                   >
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="grid h-[18px] w-[26px] shrink-0 place-items-center rounded border border-line-strong bg-card text-[9px] font-bold tracking-[0.04em] text-muted">
+                      {sourceFileType(document.path) ?? "DOC"}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-xs leading-tight">
                       {document.name}
                     </span>
-                    <span className="shrink-0 rounded border border-line bg-bg px-1 py-px font-mono text-[10px] font-semibold uppercase tabular-nums text-muted">
-                      {document.file_type}
-                    </span>
                     <ExternalLink
-                      size={12}
-                      className="shrink-0 text-faint group-hover:text-muted"
+                      size={11}
+                      className="shrink-0 text-faint opacity-0 transition-opacity group-hover:opacity-100"
                     />
                   </a>
                 ))}
@@ -149,22 +150,23 @@ export function Sidebar({
           </section>
 
           {sessions.length > 0 && (
-            <section className="mt-6 border-t border-line pt-4">
+            <section className="mt-6">
               <SectionHeader
-                icon={<History size={12} />}
-                label="Recent sessions"
+                label="Sessions"
                 count={sessions.length}
                 title="Sessions are kept in this tab only and clear on reload."
               />
-              <div className="space-y-0.5 text-[13px]">
+              <div className="flex flex-col">
                 {sessions.map((session) => {
                   const isActive = session.id === activeSessionId;
+                  const outcome = sessionOutcome(session);
+                  const turns = Math.ceil(session.messages.length / 2);
                   return (
                     <button
-                      className={`flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`rounded-r-md border-l-2 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 ${
                         isActive
-                          ? "bg-raised font-medium text-ink"
-                          : "text-muted hover:bg-raised hover:text-ink"
+                          ? "border-l-accent bg-raised"
+                          : "border-l-transparent hover:bg-raised"
                       }`}
                       key={session.id}
                       onClick={() => onOpenSession(session.id)}
@@ -179,17 +181,20 @@ export function Sidebar({
                             : "Reopen this session"
                       }
                     >
-                      <span className="min-w-0 flex-1 truncate">
+                      <div className="truncate text-xs leading-tight text-ink">
                         {session.title}
-                      </span>
-                      <span
-                        className={`shrink-0 font-mono text-[11px] tabular-nums ${
-                          isActive ? "text-muted" : "text-faint"
-                        }`}
-                      >
-                        {Math.ceil(session.messages.length / 2)}{" "}
-                        {session.messages.length > 2 ? "turns" : "turn"}
-                      </span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        {outcome && (
+                          <span
+                            className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[outcome.tone]}`}
+                          />
+                        )}
+                        <span className="truncate text-[11px] text-faint">
+                          {turns} {turns === 1 ? "turn" : "turns"}
+                          {outcome ? ` · ${outcome.label}` : ""}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}

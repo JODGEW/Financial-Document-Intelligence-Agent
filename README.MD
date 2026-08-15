@@ -71,7 +71,7 @@ This is not a production compliance system or legal tool. It is a portfolio proj
 - [x] Fails startup explicitly when a governance policy YAML file is present but invalid; a missing policy file uses the documented built-in defaults
 - [x] Review-queue writes are atomic per file (temp file + fsync + rename) and race-safe within one process; the pending→terminal move is not a database transaction and the CLI racing the API from a second process is unprotected
 - [x] Caps Gradio chat history to prevent stale formatting from older turns
-- [x] Exposes retrieved chunk metadata in the React answer view
+- [x] Exposes retrieved chunk metadata in the React answer view: the governance decision, risk, grounding and context-budget figures sit above each answer, the admitted chunks fill a side rail, and hovering a cited filename in the answer highlights the chunks it came from (filenames are the only prose-to-chunk link the agent emits; there is no per-claim source index, and no retrieval score reaches the UI)
 - [x] Extracts PDF table text into retrievable chunks when PyMuPDF detects tables
 - [x] Tracks document version metadata and supports retrieval filters by company, filing type, and year
 - [x] Writes JSONL audit logs for queries, retrieved sources, and response traces
@@ -321,11 +321,11 @@ The governance modules live in [governance/](governance/). The full design doc a
 
 ## Review workspace
 
-The React UI has a second workspace for working the human review queue. A "Review Queue" entry in the top bar switches between chat and review; the switch is plain local state (no router, no deep links, and a refresh returns to chat).
+The React UI has a second workspace for working the human review queue. A "Review queue" tab in the top bar switches between chat and review, carrying a badge with the pending count; the switch is plain local state (no router, no deep links, and a refresh returns to chat). A held answer in chat also links straight to its own item here.
 
 ![Review workspace showing the pending queue and a held answer's detail: risk reasons, the withheld draft with internal and external context, and retrieved evidence](assets/screenshots/review-workspace.png)
 
-*The items and risk labels in this screenshot predate the current risk policy. Generate equivalent local demo state with `python scripts/review_queue.py seed` — one pending, one approved, and one rejected item produced through the real validation and resolution path.*
+*The item shown is local demo state. Generate an equivalent with `python scripts/review_queue.py seed` — one pending, one approved, and one rejected item produced through the real validation and resolution path.*
 
 What it does:
 

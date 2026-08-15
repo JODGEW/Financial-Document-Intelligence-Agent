@@ -1,46 +1,69 @@
-import { ClipboardCheck, MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import type { WorkspaceId } from "../types";
 
 type WorkspaceNavProps = {
   active: WorkspaceId;
   onSelect: (workspace: WorkspaceId) => void;
+  /**
+   * Pending review count, read from GET /api/reviews?status=pending. Null while
+   * the count is unknown or the request failed — the badge disappears rather
+   * than showing a placeholder number.
+   */
+  pendingReviews: number | null;
 };
 
-const ENTRIES: {
-  id: WorkspaceId;
-  label: string;
-  Icon: typeof MessageSquareText;
-}[] = [
-  { id: "chat", label: "Chat", Icon: MessageSquareText },
-  { id: "review", label: "Review Queue", Icon: ClipboardCheck }
-];
-
-/** Top-level workspace switcher: local state only, no routing. */
-export function WorkspaceNav({ active, onSelect }: WorkspaceNavProps) {
+/**
+ * Top-level workspace switcher: local state only, no routing.
+ *
+ * Tabs are seated in the header rather than floating in a pill, so the active
+ * workspace reads as the plane you are standing on. The pending badge is the
+ * one number here that changes on its own, so it gets the held signal colour —
+ * it is queued work, not a notification count.
+ */
+export function WorkspaceNav({
+  active,
+  onSelect,
+  pendingReviews
+}: WorkspaceNavProps) {
   return (
-    <nav
-      aria-label="Workspace"
-      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5"
-    >
-      {ENTRIES.map(({ id, label, Icon }) => {
-        const isActive = active === id;
-        return (
-          <button
-            className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${
-              isActive
-                ? "bg-surface text-ink shadow-sm"
-                : "text-muted hover:text-ink"
+    <nav aria-label="Workspace" className="flex items-stretch">
+      <button
+        className={`flex items-center gap-2 border-b-2 px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 sm:px-4 ${
+          active === "chat"
+            ? "border-accent text-ink"
+            : "border-transparent text-muted hover:text-ink"
+        }`}
+        onClick={() => onSelect("chat")}
+        type="button"
+        aria-current={active === "chat" ? "page" : undefined}
+      >
+        <MessageSquareText size={14} />
+        Chat
+      </button>
+
+      <button
+        className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 sm:px-4 ${
+          active === "review"
+            ? "border-accent text-ink"
+            : "border-transparent text-muted hover:text-ink"
+        }`}
+        onClick={() => onSelect("review")}
+        type="button"
+        aria-current={active === "review" ? "page" : undefined}
+      >
+        Review queue
+        {pendingReviews !== null && pendingReviews > 0 && (
+          <span
+            className="inline-flex items-center gap-1.5 rounded border border-held/35 bg-held-bg px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-held"
+            title={`${pendingReviews} pending ${
+              pendingReviews === 1 ? "review" : "reviews"
             }`}
-            key={id}
-            onClick={() => onSelect(id)}
-            type="button"
-            aria-current={isActive ? "page" : undefined}
           >
-            <Icon size={14} />
-            {label}
-          </button>
-        );
-      })}
+            <span className="h-[5px] w-[5px] rounded-full bg-held-dot" />
+            {pendingReviews}
+          </span>
+        )}
+      </button>
     </nav>
   );
 }

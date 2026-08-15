@@ -1,18 +1,21 @@
 import { useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  ScrollText,
-  ShieldCheck
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
+import { ratioPercent, titleCase } from "../lib/governance";
 
 export type GovernanceReport = {
   auditId: string | null;
   model: string;
   promptPolicyId: string;
   contextPolicyId: string;
+  /**
+   * The two human-review gates as configured in policies/risk_thresholds.yaml.
+   * Optional: reports written before the field existed omit it, and the UI
+   * drops the labels that would cite it rather than restating the numbers.
+   */
+  policyThresholds?: {
+    groundingReviewFloor: number;
+    riskReviewAtOrAbove: number;
+  };
   contextPolicy?: {
     id: string;
     selectedChunks: number;
@@ -45,50 +48,83 @@ export type GovernanceReport = {
   decision: string;
 };
 
-// Governance signal, not decoration: each risk level maps to its own chromatic
-// token so the level reads at a glance from color alone.
-const RISK_STYLES: Record<string, string> = {
-  low: "border-grounded/25 bg-grounded-bg text-grounded",
-  medium: "border-held/25 bg-held-bg text-held",
-  high: "border-blocked/25 bg-blocked-bg text-blocked"
-};
+type ReportRow = { key: string; value: string };
+type ReportSection = { title: string; rows: ReportRow[] };
 
-const DECISION_LABELS: Record<string, string> = {
-  returned: "Returned to user",
-  returned_with_warning: "Returned with warning",
-  held_for_review: "Held for human review",
-  requires_review: "Requires human review",
-  blocked: "Blocked"
-};
+/**
+ * The full policy trail behind the decision strip: what was retrieved, what
+ * the context policy admitted, what validation measured, and which policy
+ * versions produced the outcome. Everything is a verbatim field — this panel
+ * computes only the two ratios its own labels name.
+ */
+function buildSections(report: GovernanceReport): ReportSection[] {
+  const sections: ReportSection[] = [
+    {
+      title: "Source usage",
+      rows: [
+        { key: "Internal sources", value: `${report.sourceUsage.internalSourcesUsed}` },
+        { key: "External sources", value: `${report.sourceUsage.externalSourcesUsed}` },
+        { key: "Document versions", value: `${report.sourceUsage.documentVersionsUsed}` },
+        { key: "Expired documents", value: `${report.sourceUsage.expiredDocumentsUsed}` }
+      ]
+    }
+  ];
 
-function pct(value: number | null) {
-  return value === null ? "N/A" : `${Math.round(value * 100)}%`;
-}
+  const context = report.contextPolicy;
+  if (context) {
+    const retrieved = context.selectedChunks + context.droppedChunks;
+    sections.push({
+      title: "Context policy",
+      rows: [
+        { key: "Policy", value: context.id },
+        { key: "Chunks selected", value: `${context.selectedChunks} / ${retrieved}` },
+        {
+          key: "Dropped",
+          value:
+            context.droppedChunks === 0
+              ? "0"
+              : `${context.droppedChunks} · ${context.dropReasons.join(", ") || "policy"}`
+        },
+        {
+          key: "Tokens",
+          value: `${context.internalTokens} + ${context.externalTokens} = ${context.totalPromptTokens}`
+        }
+      ]
+    });
+  }
 
-function titleCase(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
+  sections.push({
+    title: "Validation",
+    rows: [
+      { key: "Citation coverage", value: ratioPercent(report.validation.citationCoverage) },
+      {
+        key: "Grounding score",
+        value:
+          report.validation.groundingScore === null
+            ? "N/A"
+            : report.validation.groundingScore.toFixed(2)
+      },
+      { key: "Unsupported claims", value: `${report.validation.unsupportedClaims}` },
+      { key: "Guardrail outcome", value: report.validation.guardrailOutcome.toLowerCase() },
+      { key: "PII detected", value: report.validation.piiDetected ? "yes" : "no" }
+    ]
+  });
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-0.5">
-      <span className="text-muted">{label}</span>
-      <span className="text-right font-mono font-medium tabular-nums text-ink">
-        {value}
-      </span>
-    </div>
-  );
-}
+  sections.push({
+    title: "Decision trail",
+    rows: [
+      { key: "Outcome", value: report.decision },
+      {
+        key: "Risk score",
+        value: `${report.risk.riskScore.toFixed(2)} · ${report.risk.riskLevel.toLowerCase()}`
+      },
+      { key: "Model", value: report.model },
+      { key: "Prompt policy", value: report.promptPolicyId },
+      { key: "Context policy id", value: report.contextPolicyId }
+    ]
+  });
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-normal text-faint">
-        {title}
-      </div>
-      <div className="text-xs leading-5">{children}</div>
-    </div>
-  );
+  return sections;
 }
 
 export function GovernanceReport({ report }: { report?: GovernanceReport | null }) {
@@ -96,129 +132,63 @@ export function GovernanceReport({ report }: { report?: GovernanceReport | null 
 
   if (!report) {
     return (
-      <div className="mt-4 border-t border-line pt-3 text-xs text-faint">
-        <div className="flex items-center gap-2">
-          <ShieldCheck size={14} className="text-faint" />
-          Governance report unavailable for this answer
-        </div>
+      <div className="flex items-center gap-2 border-t border-line bg-raised px-4 py-2.5 text-[11.5px] text-faint">
+        <ShieldCheck size={13} />
+        Governance report unavailable for this answer
       </div>
     );
   }
 
-  const riskLevel = report.risk.riskLevel.toLowerCase();
-  const riskStyle = RISK_STYLES[riskLevel] ?? RISK_STYLES.low;
-  const decisionLabel = DECISION_LABELS[report.decision] ?? titleCase(report.decision);
+  const sections = buildSections(report);
 
   return (
-    <div className="mt-4 border-t border-line pt-3">
+    <>
       <button
-        className="flex w-full items-center gap-2 text-xs font-semibold uppercase tracking-normal text-muted hover:text-ink"
+        className="flex w-full items-center gap-2 border-t border-line bg-raised px-4 py-2.5 text-left text-[11.5px] font-bold tracking-[0.03em] text-muted hover:bg-line/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
         aria-expanded={isOpen}
       >
-        {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <ShieldCheck size={14} className="text-external" />
-        Governance Report
-        <span
-          className={`ml-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold normal-case ${riskStyle}`}
-        >
-          {titleCase(riskLevel)} risk
-        </span>
+        {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        {isOpen
+          ? "Hide governance report"
+          : "Governance report — policy, context budget, validation"}
       </button>
 
       {isOpen && (
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <Section title="Source Usage">
-            <Row label="Internal sources" value={`${report.sourceUsage.internalSourcesUsed}`} />
-            <Row label="External sources" value={`${report.sourceUsage.externalSourcesUsed}`} />
-            <Row label="Document versions" value={`${report.sourceUsage.documentVersionsUsed}`} />
-            <Row label="Expired documents" value={`${report.sourceUsage.expiredDocumentsUsed}`} />
-          </Section>
-
-          {report.contextPolicy && (
-            <Section title="Context Policy">
-              <Row label="Policy" value={report.contextPolicy.id} />
-              <Row
-                label="Chunks selected"
-                value={`${report.contextPolicy.selectedChunks}/${
-                  report.contextPolicy.selectedChunks + report.contextPolicy.droppedChunks
-                }`}
-              />
-              <Row label="Dropped" value={`${report.contextPolicy.droppedChunks}`} />
-              <Row
-                label="Tokens (int + ext)"
-                value={`${report.contextPolicy.internalTokens} + ${report.contextPolicy.externalTokens} = ${report.contextPolicy.totalPromptTokens}`}
-              />
-              <div className="mt-1 flex flex-wrap gap-1">
-                {report.contextPolicy.dropReasons.length === 0 ? (
-                  <span className="text-faint">No drops</span>
-                ) : (
-                  report.contextPolicy.dropReasons.map((reason) => (
-                    <span
-                      key={reason}
-                      className="rounded-full border border-held/25 bg-held-bg px-2 py-0.5 text-[10px] font-medium text-held"
-                    >
-                      {reason}
-                    </span>
-                  ))
-                )}
+        <div className="grid gap-px border-t border-line bg-line sm:grid-cols-2">
+          {sections.map((section, index) => (
+            // An odd section count would leave one empty cell showing the
+            // divider colour as a block; the last card spans it instead.
+            <div
+              className={`bg-card px-4 py-3.5 ${
+                index === sections.length - 1 && sections.length % 2 === 1
+                  ? "sm:col-span-2"
+                  : ""
+              }`}
+              key={section.title}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
+                {titleCase(section.title)}
               </div>
-            </Section>
-          )}
-
-          <Section title="Validation">
-            <Row label="Citation coverage" value={pct(report.validation.citationCoverage)} />
-            <Row label="Grounding score" value={pct(report.validation.groundingScore)} />
-            <Row label="Unsupported claims" value={`${report.validation.unsupportedClaims}`} />
-            <Row label="Guardrail outcome" value={titleCase(report.validation.guardrailOutcome)} />
-            <Row label="PII detected" value={report.validation.piiDetected ? "Yes" : "No"} />
-          </Section>
-
-          <Section title="Risk">
-            <Row label="Risk score" value={report.risk.riskScore.toFixed(2)} />
-            <Row label="Risk level" value={titleCase(riskLevel)} />
-            <div className="mt-1 flex items-center gap-1.5">
-              {report.risk.humanReviewRequired ? (
-                <>
-                  <AlertTriangle size={13} className="text-held" />
-                  <span className="text-held">Human review required</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={13} className="text-grounded" />
-                  <span className="text-grounded">No review required</span>
-                </>
-              )}
-            </div>
-            {(report.risk.riskReasons ?? []).length > 0 && (
-              <div className="mt-1 flex flex-wrap gap-1">
-                {(report.risk.riskReasons ?? []).map((reason) => (
-                  <span
-                    key={reason}
-                    className="rounded-full border border-held/25 bg-held-bg px-2 py-0.5 text-[10px] font-medium text-held"
+              <div className="mt-2.5 flex flex-col gap-1.5">
+                {section.rows.map((row) => (
+                  <div
+                    className="flex items-start justify-between gap-3 text-xs leading-5"
+                    key={row.key}
                   >
-                    {reason}
-                  </span>
+                    <span className="shrink-0 text-muted">{row.key}</span>
+                    <span className="min-w-0 break-all text-right font-mono font-semibold text-ink">
+                      {row.value}
+                    </span>
+                  </div>
                 ))}
               </div>
-            )}
-          </Section>
-
-          <Section title="Decision">
-            <div className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 ${riskStyle}`}>
-              <ScrollText size={13} />
-              <span className="font-medium normal-case">{decisionLabel}</span>
             </div>
-            <div className="mt-2 font-mono text-[11px] text-faint">
-              <div>Model: {report.model}</div>
-              <div>Prompt policy: {report.promptPolicyId}</div>
-              <div>Context policy: {report.contextPolicyId}</div>
-            </div>
-          </Section>
+          ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 

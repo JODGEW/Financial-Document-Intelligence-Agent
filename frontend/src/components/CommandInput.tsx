@@ -35,6 +35,7 @@ export function CommandInput({
   showQuickActions
 }: CommandInputProps) {
   const canSubmit = value.trim().length > 0 && !isLoading;
+  const isEmpty = value.trim().length === 0;
 
   useLayoutEffect(() => {
     const element = inputRef.current;
@@ -68,13 +69,13 @@ export function CommandInput({
   }
 
   return (
-    <div className="shrink-0 border-t border-line bg-surface px-3 pb-3 pt-2 sm:px-4">
-      <div className="mx-auto w-full max-w-3xl">
+    <div className="shrink-0 border-t border-line bg-surface px-3 pb-3.5 pt-2.5 sm:px-6">
+      <div className="mx-auto w-full max-w-4xl">
         {showQuickActions && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
             {QUICK_ACTIONS.map((action) => (
               <button
-                className="rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                className="rounded-md border border-line-strong bg-card px-2.5 py-1 text-[11.5px] font-semibold text-muted transition-colors hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 key={action.label}
                 onClick={() => applyQuickAction(action.prompt)}
                 type="button"
@@ -87,12 +88,12 @@ export function CommandInput({
         )}
 
         <form
-          className="flex items-end gap-2 rounded-lg border border-line-strong bg-surface p-1.5 shadow-sm focus-within:border-ink/40 focus-within:ring-2 focus-within:ring-ink/10"
+          className="flex items-end gap-2 rounded-[10px] border border-line-strong bg-card p-1.5 pl-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15"
           onSubmit={handleSubmit}
         >
           <textarea
             ref={inputRef}
-            className="min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm leading-6 text-ink outline-none placeholder:text-faint"
+            className="min-h-[36px] flex-1 resize-none bg-transparent py-2 text-[14.5px] leading-normal text-ink outline-none placeholder:text-faint"
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={handleKeyDown}
@@ -100,11 +101,19 @@ export function CommandInput({
             rows={1}
             aria-label="Question"
           />
-          {/* Hidden until there is something to send; stays while streaming
-              so the spinner remains visible. */}
-          {(value.trim().length > 0 || isLoading) && (
+          {/* The keycap is a hint, not a control; it steps aside as soon as
+              there is something to send and the real button appears. */}
+          {isEmpty && !isLoading && (
+            <span
+              className="mb-[7px] hidden shrink-0 rounded border border-line-strong px-1.5 py-0.5 font-mono text-[10px] text-faint sm:inline"
+              aria-hidden="true"
+            >
+              ⏎ send
+            </span>
+          )}
+          {(!isEmpty || isLoading) && (
             <button
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-accent text-on-accent transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
+              className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg bg-accent text-on-accent transition hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-faint"
               disabled={!canSubmit}
               type="submit"
               aria-label="Send question"
@@ -117,7 +126,7 @@ export function CommandInput({
             </button>
           )}
           <button
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             onClick={onReset}
             type="button"
             aria-label="Start new analysis"

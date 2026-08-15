@@ -77,8 +77,14 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   rejected: "Rejected"
 };
 
+// Codes emitted by governance/risk_scorer.py. The two review gates each have
+// their own code and must read differently: the weighted gate and the
+// mandatory grounding floor are independent, and collapsing them into one
+// label would misdescribe which one actually held the answer.
 const RISK_REASON_LABELS: Record<string, string> = {
   grounding_score_below_target: "Grounding score below target",
+  grounding_below_review_floor: "Grounding below review floor",
+  risk_score_at_or_above_review_threshold: "Risk at review threshold",
   external_context_used: "External context used",
   guardrail_blocked: "Guardrail blocked the answer",
   pii_anonymized: "PII anonymized by the guardrail"
