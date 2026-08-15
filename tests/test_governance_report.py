@@ -3,6 +3,7 @@
 import json
 
 from governance.governance_report import build_report, external_context_used
+from governance.risk_scorer import THRESHOLDS
 
 _CHUNKS = [
     {"source_name": "policy.md", "source": "docs/policy.md", "page": None, "excerpt": "a"},
@@ -40,7 +41,11 @@ def test_report_matches_section_structure_and_is_json_serializable():
 
     assert set(report) == {
         "auditId", "model", "promptPolicyId", "contextPolicyId",
-        "contextPolicy", "sourceUsage", "validation", "risk", "decision",
+        "policyThresholds", "contextPolicy", "sourceUsage", "validation",
+        "risk", "decision",
+    }
+    assert set(report["policyThresholds"]) == {
+        "groundingReviewFloor", "riskReviewAtOrAbove",
     }
     assert set(report["sourceUsage"]) == {
         "internalSourcesUsed", "externalSourcesUsed",
@@ -56,6 +61,45 @@ def test_report_matches_section_structure_and_is_json_serializable():
     assert report["validation"]["citationCoverage"] == 0.9
     assert report["validation"]["unsupportedClaims"] == 1
     assert report["risk"]["riskReasons"] == []
+
+
+def test_policy_thresholds_mirror_the_loaded_risk_policy():
+    """The reported gate values are read from the policy, never restated.
+
+    The UI labels a grounding number with the floor it was judged against, so a
+    literal copied into the report (or the frontend) would drift silently the
+    first time policies/risk_thresholds.yaml is retuned.
+    """
+    report = build_report(
+        audit_id="audit-t",
+        model="m",
+        retrieved_chunks=_CHUNKS,
+        response_text="Answer [policy.md].",
+        guardrail_outcome=None,
+        grounding_result=_GROUNDING,
+        risk_result=_RISK,
+    )
+    assert report["policyThresholds"] == {
+        "groundingReviewFloor": THRESHOLDS["require_review_below_grounding"],
+        "riskReviewAtOrAbove": THRESHOLDS["require_review_at_or_above"],
+    }
+
+
+def test_blocked_answers_still_report_policy_thresholds():
+    """A categorical block skips grounding, but the gate values still apply."""
+    report = build_report(
+        audit_id="audit-b",
+        model="m",
+        retrieved_chunks=[],
+        response_text="",
+        guardrail_outcome="blocked",
+        grounding_result={},
+        risk_result={},
+    )
+    assert report["decision"] == "blocked"
+    assert report["policyThresholds"]["groundingReviewFloor"] == (
+        THRESHOLDS["require_review_below_grounding"]
+    )
 
 
 def test_risk_reasons_pass_through_from_scorer_result():

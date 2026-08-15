@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from governance.context_policy import POLICY as CONTEXT_POLICY, AdmissionSummary
+from governance.risk_scorer import THRESHOLDS as RISK_THRESHOLDS
 
 # Prompt policy id names the internal-first answer contract the agent follows.
 # The context policy id is no longer a placeholder: PR2's Context Policy Manager
@@ -158,6 +159,14 @@ def build_report(
         "model": model,
         "promptPolicyId": PROMPT_POLICY_ID,
         "contextPolicyId": CONTEXT_POLICY.id,
+        # The two human-review gates as configured, so a reader (or the UI) can
+        # state what a number was judged against instead of restating a literal
+        # that would silently drift from policies/risk_thresholds.yaml. These
+        # are the gate values only; the gates themselves stay in risk_scorer.
+        "policyThresholds": {
+            "groundingReviewFloor": RISK_THRESHOLDS["require_review_below_grounding"],
+            "riskReviewAtOrAbove": RISK_THRESHOLDS["require_review_at_or_above"],
+        },
         "contextPolicy": _context_policy_section(context_admission),
         "sourceUsage": {
             "internalSourcesUsed": len(chunks),
