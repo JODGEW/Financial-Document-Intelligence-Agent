@@ -510,9 +510,11 @@ ReAct-RAG/
 
 \* In deployed environments, IAM roles are the preferred access pattern for Bedrock and related AWS services.
 
-\*\* Required when constructing the API, which fails closed at startup when
-the secret is missing or invalid. Detector, ingestion, evaluation, regression,
-and other library-only commands do not need it.
+\*\* Required to start the backend at all, not just to call the comparison
+routes: `api.py` builds the authenticator at import, so a missing or invalid
+secret fails closed before any route is served — including chat-only use.
+Detector, ingestion, evaluation, regression, and other library-only commands do
+not need it.
 
 ### Comparison API access
 
