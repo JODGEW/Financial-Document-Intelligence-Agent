@@ -3,61 +3,87 @@
 @tailwind utilities;
 
 /*
- * Semantic token layer — "monochrome instrument, chromatic governance".
- * The shell is ink-on-paper neutral; the only saturated colors are the four
- * governance signals (grounded / external / held / blocked). Components read
- * these through Tailwind (bg-surface, text-ink, text-grounded, …), so a theme
- * flip is one class on <html> — no per-component dark: variants required.
+ * Semantic token layer — "warm institutional": a paper-and-ink instrument that
+ * reads like a printed working document rather than a dashboard. The shell is
+ * a warm neutral ramp; the only saturated colors are the four governance
+ * signals (grounded / external / held / blocked) plus one terracotta accent
+ * reserved for actions the operator takes. Components read these through
+ * Tailwind (bg-surface, text-ink, text-grounded, …), so a theme flip is one
+ * class on <html> — no per-component dark: variants required.
+ *
+ * Three grounds, not two, because the layout has three planes: `bg` is the
+ * reading ground a thread scrolls on, `surface` is the chrome around it
+ * (header, sidebar, rail header, composer), and `card` is a raised panel
+ * sitting on either. Collapsing card into surface flattens the decision
+ * strips and evidence cards back into their container.
+ *
+ * Each signal carries three values: `-bg` (a wash), the default (text weight,
+ * contrast-checked), and `-dot` (a mid-tone for the small status dots, which
+ * need more chroma than text to register at 6-8px).
  *
  * Values are space-separated RGB channels so Tailwind can apply alpha
  * (text-ink/70, ring-ink/40) via rgb(var(--x) / <alpha-value>).
  */
 :root {
-  --bg: 246 247 248;
-  --surface: 255 255 255;
-  --raised: 238 240 242;
-  --line: 226 229 233;
-  --line-strong: 201 206 214;
-  --ink: 16 21 27;
-  --muted: 89 98 110;
-  --faint: 139 148 160;
-  --accent: 27 34 43; /* graphite interactive: buttons, links, focus */
-  --on-accent: 255 255 255;
+  --bg: 251 250 248;
+  --surface: 245 242 236;
+  --card: 255 255 255;
+  --raised: 242 239 232;
+  --line: 231 226 216;
+  --line-strong: 208 201 186;
+  --ink: 28 26 23;
+  --muted: 107 101 89;
+  --faint: 133 125 110;
+  --accent: 178 98 45; /* terracotta: the operator's actions, and only those */
+  --accent-hover: 140 73 26;
+  --on-accent: 250 246 238;
 
-  --grounded: 15 157 110;
-  --grounded-bg: 231 246 239;
-  --external: 37 99 235;
-  --external-bg: 232 239 253;
-  --held: 180 83 9;
-  --held-bg: 251 240 227;
-  --blocked: 220 38 38;
-  --blocked-bg: 253 235 235;
+  --grounded: 74 97 65;
+  --grounded-dot: 107 132 85;
+  --grounded-bg: 239 243 234;
+  --external: 61 90 117;
+  --external-dot: 91 127 158;
+  --external-bg: 238 243 247;
+  --held: 138 100 20;
+  --held-dot: 201 150 44;
+  --held-bg: 250 243 224;
+  --blocked: 143 51 32;
+  --blocked-dot: 180 71 46;
+  --blocked-bg: 251 236 232;
 
   color-scheme: light;
 }
 
-/* Deep ink, not pure black. Same care as light — contrast kept legible and
-   every signal re-tuned to read on a dark ground. */
+/* Warm dark: the ground keeps the paper's hue and loses its light, so the
+   theme reads as the same material at night rather than a different product.
+   Every signal is re-tuned — the light text weights are far too dark to sit on
+   this ground, and the accent moves up its ramp to stay legible. */
 :root.dark {
-  --bg: 11 14 19;
-  --surface: 18 22 28;
-  --raised: 26 31 39;
-  --line: 36 42 51;
-  --line-strong: 51 59 70;
-  --ink: 230 234 239;
-  --muted: 153 162 174;
-  --faint: 106 115 128;
-  --accent: 230 234 239;
-  --on-accent: 11 14 19;
+  --bg: 26 24 20;
+  --surface: 33 30 25;
+  --card: 40 36 30;
+  --raised: 49 44 37;
+  --line: 58 53 44;
+  --line-strong: 82 75 62;
+  --ink: 240 235 226;
+  --muted: 173 165 150;
+  --faint: 133 125 110;
+  --accent: 214 127 72;
+  --accent-hover: 246 160 107;
+  --on-accent: 26 24 20;
 
-  --grounded: 52 211 153;
-  --grounded-bg: 18 40 33;
-  --external: 96 165 250;
-  --external-bg: 20 33 51;
-  --held: 251 191 36;
-  --held-bg: 43 35 15;
-  --blocked: 248 113 113;
-  --blocked-bg: 45 24 24;
+  --grounded: 168 192 140;
+  --grounded-dot: 143 172 106;
+  --grounded-bg: 33 42 27;
+  --external: 141 178 210;
+  --external-dot: 111 152 189;
+  --external-bg: 25 34 43;
+  --held: 224 178 92;
+  --held-dot: 201 150 44;
+  --held-bg: 46 38 20;
+  --blocked: 226 137 112;
+  --blocked-dot: 200 100 74;
+  --blocked-bg: 48 28 24;
 
   color-scheme: dark;
 }
@@ -65,25 +91,31 @@
 /* No-JS fallback: follow the OS unless the user has forced light. */
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --bg: 11 14 19;
-    --surface: 18 22 28;
-    --raised: 26 31 39;
-    --line: 36 42 51;
-    --line-strong: 51 59 70;
-    --ink: 230 234 239;
-    --muted: 153 162 174;
-    --faint: 106 115 128;
-    --accent: 230 234 239;
-    --on-accent: 11 14 19;
+    --bg: 26 24 20;
+    --surface: 33 30 25;
+    --card: 40 36 30;
+    --raised: 49 44 37;
+    --line: 58 53 44;
+    --line-strong: 82 75 62;
+    --ink: 240 235 226;
+    --muted: 173 165 150;
+    --faint: 133 125 110;
+    --accent: 214 127 72;
+    --accent-hover: 246 160 107;
+    --on-accent: 26 24 20;
 
-    --grounded: 52 211 153;
-    --grounded-bg: 18 40 33;
-    --external: 96 165 250;
-    --external-bg: 20 33 51;
-    --held: 251 191 36;
-    --held-bg: 43 35 15;
-    --blocked: 248 113 113;
-    --blocked-bg: 45 24 24;
+    --grounded: 168 192 140;
+    --grounded-dot: 143 172 106;
+    --grounded-bg: 33 42 27;
+    --external: 141 178 210;
+    --external-dot: 111 152 189;
+    --external-bg: 25 34 43;
+    --held: 224 178 92;
+    --held-dot: 201 150 44;
+    --held-bg: 46 38 20;
+    --blocked: 226 137 112;
+    --blocked-dot: 200 100 74;
+    --blocked-bg: 48 28 24;
 
     color-scheme: dark;
   }
@@ -130,6 +162,31 @@ body * {
   }
 }
 
+/*
+ * Citation trace. The agent cites sources as plain filenames (see
+ * governance/grounding_validator.py CITATION_RE) — there are no numbered
+ * markers in the answer and no per-claim source index in the API, so a
+ * filename mention is the only real link between prose and a retrieved chunk.
+ * These marks wrap exactly those mentions; hovering one raises every evidence
+ * card with the same source_name, and vice versa.
+ */
+.citation-ref {
+  border-radius: 3px;
+  border: 1px solid rgb(var(--line-strong));
+  background: rgb(var(--raised));
+  padding: 0 4px;
+  font-family: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+  font-size: 0.82em;
+  color: rgb(var(--muted));
+  cursor: default;
+}
+
+.citation-ref[data-active="true"] {
+  border-color: rgb(var(--accent));
+  background: rgb(var(--accent));
+  color: rgb(var(--on-accent));
+}
+
 .markdown-answer {
   overflow-wrap: anywhere;
 }
@@ -165,8 +222,26 @@ body * {
   margin: 0.5rem 0 0.5rem 1.25rem;
 }
 
+/* Square ledger bullets rather than dots — the same mark the printed working
+   documents this reads as would use. Ordered lists keep real numerals. */
 .markdown-answer ul {
-  list-style: disc;
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.markdown-answer ul > li {
+  position: relative;
+}
+
+.markdown-answer ul > li::before {
+  content: "";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: rgb(var(--line-strong));
 }
 
 .markdown-answer ol {

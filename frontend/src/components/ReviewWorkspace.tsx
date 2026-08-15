@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  ReviewDetail,
-  ReviewStatusFilter,
-  ReviewSummary
-} from "../types";
+import { Check, TriangleAlert, X } from "lucide-react";
+import type { ReviewDetail, ReviewStatusFilter, ReviewSummary } from "../types";
 import {
   ReviewApiError,
+  deliveryState,
   fetchReviewDetail,
   fetchReviewList,
   resolveReview
@@ -13,11 +11,16 @@ import {
 import ConfirmDialog from "./ConfirmDialog";
 import ReviewDetailPanel from "./ReviewDetailPanel";
 import ReviewList from "./ReviewList";
-import ThemeToggle from "./ThemeToggle";
 
 type ReviewWorkspaceProps = {
-  /** The Chat / Review Queue switcher, rendered in the header. */
-  workspaceNav: React.ReactNode;
+  /**
+   * A specific item to open on entry, set when the reviewer arrived from a
+   * held answer in chat. The filter opens on "all" in that case so the row is
+   * visible whatever status the item already has.
+   */
+  initialReviewId?: string | null;
+  /** Refresh the header's pending badge after a decision lands. */
+  onQueueChanged?: () => void;
 };
 
 type PendingAction = {
@@ -35,25 +38,33 @@ function errorMessage(error: unknown): string {
  * Reviewer workspace: queue list on the left, item detail on the right.
  * Plain local state and fetch, same as the chat workspace. Approve/reject
  * records the decision only; nothing is delivered to the original requester.
+ *
+ * The note field and the two decision buttons are pinned to the bottom of the
+ * detail column rather than living at the end of it — a reviewer should never
+ * have to scroll past the evidence to record what they concluded from it.
  */
-export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
-  const [filter, setFilter] = useState<ReviewStatusFilter>("pending");
+export function ReviewWorkspace({
+  initialReviewId = null,
+  onQueueChanged
+}: ReviewWorkspaceProps) {
+  const [filter, setFilter] = useState<ReviewStatusFilter>(
+    initialReviewId ? "all" : "pending"
+  );
   const [items, setItems] = useState<ReviewSummary[]>([]);
   const [listState, setListState] = useState<"loading" | "error" | "ready">(
     "loading"
   );
   const [listError, setListError] = useState<string | null>(null);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialReviewId);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [detailState, setDetailState] = useState<
     "idle" | "loading" | "error" | "notfound" | "ready"
-  >("idle");
+  >(initialReviewId ? "loading" : "idle");
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
-    null
-  );
+  const [note, setNote] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -62,8 +73,9 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
   const listRequestRef = useRef(0);
   const detailRequestRef = useRef(0);
   // Entry auto-open is armed once per mount; the first pending list load or
-  // any manual filter change disarms it.
-  const autoSelectRef = useRef(true);
+  // any manual filter change disarms it. Arriving with an explicit item to
+  // open means the auto-open never applies.
+  const autoSelectRef = useRef(initialReviewId === null);
 
   const loadList = useCallback(async (target: ReviewStatusFilter) => {
     const requestId = ++listRequestRef.current;
@@ -118,6 +130,14 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
     void loadList(filter);
   }, [filter, loadList]);
 
+  // Open the item the caller named, once, on entry.
+  useEffect(() => {
+    if (initialReviewId) {
+      void loadDetail(initialReviewId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Open the oldest pending item on workspace entry so review work starts
   // without an extra click. Pinned conditions: only the pending filter, only
   // with nothing selected, and only the first pending list load of this
@@ -132,6 +152,11 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
       selectItem(items[0].reviewId);
     }
   }, [listState, items, filter, selectedId]);
+
+  // A new item means a fresh decision; never carry a draft note across items.
+  useEffect(() => {
+    setNote("");
+  }, [detail?.reviewId]);
 
   function changeFilter(next: ReviewStatusFilter) {
     // Manual navigation ends the entry auto-open window.
@@ -165,6 +190,7 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
       setDetailState("ready");
       setPendingAction(null);
       void loadList(filter);
+      onQueueChanged?.();
     } catch (error) {
       setPendingAction(null);
       if (error instanceof ReviewApiError && error.status === 409) {
@@ -175,10 +201,12 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
           void loadDetail(selectedId);
         }
         void loadList(filter);
+        onQueueChanged?.();
       } else if (error instanceof ReviewApiError && error.status === 404) {
         setDetail(null);
         setDetailState("notfound");
         void loadList(filter);
+        onQueueChanged?.();
       } else {
         setActionNotice(
           `The decision was not recorded: ${errorMessage(error)}`
@@ -191,33 +219,41 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
 
   const dialogTitle =
     pendingAction?.action === "approve" ? "Approve review" : "Reject review";
+  const trimmedNote = note.trim();
+  const showActionBar =
+    detailState === "ready" && detail?.reviewStatus === "pending";
+
+  function requestAction(action: "approve" | "reject") {
+    setPendingAction({ action, note: trimmedNote ? trimmedNote : null });
+  }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          {workspaceNav}
-          <div className="hidden min-w-0 sm:block">
-            <div className="truncate text-sm font-semibold text-ink">
-              Review Queue
-            </div>
-            <div className="truncate text-xs text-muted">
-              Held answers wait here for an approve or reject decision.
-            </div>
-          </div>
+    <div className="flex min-h-0 flex-1">
+      <section className="hidden w-[320px] shrink-0 flex-col border-r border-line bg-surface md:flex xl:w-[352px]">
+        <ReviewList
+          filter={filter}
+          onFilterChange={changeFilter}
+          items={items}
+          state={listState}
+          error={listError}
+          selectedId={selectedId}
+          onSelect={selectItem}
+          onRetry={() => void loadList(filter)}
+        />
+      </section>
+
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div
+          className="flex shrink-0 items-center gap-2 border-b border-held/30 bg-held-bg px-4 py-2 text-[11.5px] font-semibold text-held sm:px-6"
+          role="note"
+        >
+          <TriangleAlert size={13} className="shrink-0" />
+          Local demo · no authentication · decisions are recorded, not delivered
         </div>
-        <ThemeToggle />
-      </header>
 
-      <div
-        className="shrink-0 border-b border-held/25 bg-held-bg px-3 py-1.5 text-xs font-medium text-held sm:px-4"
-        role="note"
-      >
-        Local demo · No authentication
-      </div>
-
-      <div className="flex min-h-0 flex-1">
-        <div className="flex w-[300px] shrink-0 flex-col border-r border-line bg-surface">
+        {/* The list is a drawer-less column below md, so give the filter row a
+            home on narrow screens rather than stranding the queue. */}
+        <div className="shrink-0 border-b border-line bg-surface md:hidden">
           <ReviewList
             filter={filter}
             onFilterChange={changeFilter}
@@ -230,26 +266,59 @@ export function ReviewWorkspace({ workspaceNav }: ReviewWorkspaceProps) {
           />
         </div>
 
-        <div className="min-w-0 flex-1 overflow-y-auto bg-bg">
-          <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-4xl px-4 py-5 sm:px-6">
             <ReviewDetailPanel
               detail={detail}
               state={detailState}
               error={detailError}
               actionNotice={actionNotice}
-              isSubmitting={isSubmitting}
               onRetry={() => {
                 if (selectedId) {
                   void loadDetail(selectedId);
                 }
               }}
-              onRequestAction={(action, note) =>
-                setPendingAction({ action, note })
-              }
             />
           </div>
         </div>
-      </div>
+
+        {showActionBar && detail && (
+          <div className="shrink-0 border-t border-line bg-surface px-4 py-3 sm:px-6">
+            <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-2.5">
+              <input
+                className="h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-card px-3.5 text-[13px] text-ink placeholder:text-faint focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60"
+                type="text"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                disabled={isSubmitting}
+                aria-label="Reviewer note for the audit trail"
+                placeholder="Reviewer note for the audit trail (optional)"
+              />
+              <button
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-[13.5px] font-bold text-on-accent hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => requestAction("approve")}
+                type="button"
+                disabled={isSubmitting}
+              >
+                <Check size={15} />
+                Approve
+              </button>
+              <button
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-card px-4 text-[13.5px] font-semibold text-ink hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => requestAction("reject")}
+                type="button"
+                disabled={isSubmitting}
+              >
+                <X size={15} />
+                Reject
+              </button>
+            </div>
+            <p className="mx-auto mt-2 w-full max-w-4xl text-[11px] leading-normal text-faint">
+              {deliveryState(detail.wasWithheld).caption}
+            </p>
+          </div>
+        )}
+      </section>
 
       {pendingAction && detail && (
         <ConfirmDialog

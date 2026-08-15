@@ -5,8 +5,6 @@ import SourceSnippet from "./SourceSnippet";
 
 type SourceListProps = {
   sources: RetrievedSource[];
-  /** Compact variant used inside the context panel. */
-  dense?: boolean;
 };
 
 function sourceKey(source: RetrievedSource) {
@@ -14,11 +12,14 @@ function sourceKey(source: RetrievedSource) {
 }
 
 /**
- * Citation chips for an answer, with per-source expandable snippets.
- * Renders nothing when there are no sources — absence is handled by the
- * caller so it can decide whether a "no source metadata" notice applies.
+ * Citation chips for an answer, with per-source expandable snippets. Used on
+ * the narrow layouts where the evidence rail is hidden; the rail itself renders
+ * full evidence cards instead.
+ *
+ * Renders nothing when there are no sources — absence is handled by the caller
+ * so it can decide whether a "no source metadata" notice applies.
  */
-export function SourceList({ sources, dense = false }: SourceListProps) {
+export function SourceList({ sources }: SourceListProps) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   if (sources.length === 0) {
@@ -31,14 +32,10 @@ export function SourceList({ sources, dense = false }: SourceListProps) {
 
   return (
     <div>
-      {!dense && (
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-          Retrieved evidence
-          <span className="font-mono font-medium tabular-nums text-faint">
-            ({sources.length})
-          </span>
-        </div>
-      )}
+      <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-faint">
+        Retrieved evidence
+        <span className="font-mono tabular-nums">({sources.length})</span>
+      </div>
       <div className="flex flex-wrap gap-1.5">
         {sources.map((source) => {
           const key = sourceKey(source);

@@ -115,6 +115,16 @@ export function parseAnswerSections(normalized: string): ParsedAnswer {
   return { preamble, internal, external };
 }
 
+/**
+ * Whether an answer arrived in the mandated Result Summary shape. False for
+ * the texts that replace an answer rather than being one — the held-for-review
+ * notice, a guardrail block message, a partial stream.
+ */
+export function hasResultSummary(content: string): boolean {
+  const parsed = parseAnswerSections(normalizeAnswerMarkdown(content));
+  return parsed.internal !== null || parsed.external !== null;
+}
+
 export function sourceDocumentUrl(sourcePath: string) {
   const url = `/api/documents/${sourcePath
     .split("/")
@@ -125,4 +135,31 @@ export function sourceDocumentUrl(sourcePath: string) {
 
 export function documentViewUrl(document: CorpusDocument) {
   return document.file_type === "pdf" ? `${document.url}${PDF_VIEW_QUERY}` : document.url;
+}
+
+/**
+ * Short format tag for a corpus path ("PDF", "MD"). Derived from the path the
+ * API already sends — there is no file-type field on a retrieved source.
+ */
+export function sourceFileType(sourcePath: string | null | undefined): string | null {
+  const extension = (sourcePath ?? "").split(".").pop();
+  if (!extension || extension === sourcePath) {
+    return null;
+  }
+  return extension.toUpperCase().slice(0, 4);
+}
+
+/**
+ * Where inside a document a chunk came from. Section title when the loader
+ * captured one, otherwise the page, otherwise nothing — never a placeholder
+ * that implies a locator the metadata doesn't carry.
+ */
+export function sourceLocator(
+  sectionTitle: string | null | undefined,
+  page: number | null | undefined
+): string | null {
+  if (sectionTitle) {
+    return sectionTitle;
+  }
+  return page !== null && page !== undefined ? `page ${page}` : null;
 }

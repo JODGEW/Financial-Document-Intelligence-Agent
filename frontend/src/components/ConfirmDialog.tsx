@@ -89,19 +89,19 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="relative w-full max-w-md rounded-lg border border-line bg-surface p-4 shadow-lg"
+        className="relative w-full max-w-md rounded-xl border border-line-strong bg-card p-5 shadow-lg"
       >
         <h2
           id="confirm-dialog-title"
-          className="text-sm font-semibold text-ink"
+          className="text-[15px] font-bold text-ink"
         >
           {title}
         </h2>
         <div className="mt-2 text-sm leading-6 text-muted">{body}</div>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-5 flex justify-end gap-2">
           <button
             ref={cancelRef}
-            className="h-8 rounded-md border border-line px-3 text-xs font-medium text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-semibold text-muted hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={onCancel}
             type="button"
             disabled={isBusy}
@@ -109,7 +109,7 @@ export function ConfirmDialog({
             Cancel
           </button>
           <button
-            className="h-8 rounded-md bg-accent px-3 text-xs font-medium text-on-accent hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-9 rounded-lg bg-accent px-3.5 text-xs font-bold text-on-accent hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60"
             onClick={onConfirm}
             type="button"
             disabled={isBusy}

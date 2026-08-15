@@ -15,8 +15,8 @@ export function EmptyCorpusState({ status }: { status: CorpusStatus }) {
 
   if (status === "error") {
     return (
-      <div className="mx-1 rounded-md border border-dashed border-line-strong px-3 py-3 text-xs leading-5 text-muted">
-        <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
+      <div className="rounded-md border border-dashed border-line-strong px-3 py-3 text-xs leading-5 text-muted">
+        <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
           <FolderOpen size={14} />
           Document list unavailable
         </div>
@@ -27,8 +27,8 @@ export function EmptyCorpusState({ status }: { status: CorpusStatus }) {
   }
 
   return (
-    <div className="mx-1 rounded-md border border-dashed border-line-strong px-3 py-3 text-xs leading-5 text-muted">
-      <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
+    <div className="rounded-md border border-dashed border-line-strong px-3 py-3 text-xs leading-5 text-muted">
+      <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
         <FolderOpen size={14} />
         No corpus loaded
       </div>

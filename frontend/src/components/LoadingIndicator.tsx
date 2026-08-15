@@ -8,8 +8,8 @@ import { Loader2 } from "lucide-react";
  */
 export function LoadingIndicator({ status }: { status?: string | null }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-muted">
-      <Loader2 size={15} className="animate-spin text-grounded" />
+    <div className="flex items-center gap-2.5 rounded-lg border border-line-strong bg-card px-4 py-3 text-sm text-muted">
+      <Loader2 size={15} className="animate-spin text-accent" />
       {status ?? "Preparing answer..."}
     </div>
   );
